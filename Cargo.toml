@@ -11,4 +11,6 @@ lopdf = "0.34"
 eframe = "0.29"
 rfd = "0.15"
 rust_xlsxwriter = "0.79"
+
+[target.'cfg(windows)'.dependencies]
 windows = { version = "0.58", features = ["Foundation", "Foundation_Collections", "Globalization", "Graphics_Imaging", "Media_Ocr", "Storage", "Storage_Streams"] }
