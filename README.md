@@ -1,4 +1,4 @@
-# 🔥 Data Merge
+# 🔥 DayDataMerger
 
 A fast, lightweight desktop app built with **Rust** and **egui** (`eframe`) for merging data from multiple file formats, combining unlimited PDFs into one, and compressing PDF files—with drag-and-drop support and a customizable UI.
 
