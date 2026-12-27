@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DayDataMerger — Download &amp; How to Use</title>
+  <style>
+    :root {
+      --bg: #141521;
+      --bg-soft: #1a1c2b;
+      --card: #222436;
+      --text: #f3f4f8;
+      --muted: #a1a7c4;
+      --border: rgba(255, 255, 255, 0.09);
+      --cyan: #00e0ff;
+      --lime: #7cf050;
+      --purple: #7c3aed;
+      --pink: #ff2d87;
+      --orange: #ff7a29;
+      --grad: linear-gradient(135deg, #7c3aed 0%, #ff2d87 50%, #ff7a29 100%);
+      --code-bg: #0f1018;
+      --shadow: 0 18px 42px rgba(0, 0, 0, 0.35);
+    }
+
+    [data-theme="light"] {
+      --bg: #f6f7fb;
+      --bg-soft: #edf0f7;
+      --card: #ffffff;
+      --text: #161826;
+      --muted: #555e78;
+      --border: rgba(22, 24, 38, 0.1);
+      --code-bg: #181a28;
+      --shadow: 0 14px 32px rgba(22, 24, 38, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(14px);
+      background: color-mix(in srgb, var(--bg) 84%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 68px;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-text {
+      background: var(--grad);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 0.93rem;
+      color: var(--muted);
+    }
+
+    .nav-links a:hover { color: var(--text); }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.94rem;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn:hover { transform: translateY(-2px); }
+
+    .btn-primary {
+      background: var(--grad);
+      color: #fff;
+      box-shadow: 0 8px 24px rgba(255, 45, 135, 0.28);
+    }
+
+    .btn-secondary {
+      background: var(--card);
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    .btn-icon {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 0.92rem;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 72px 0 44px;
+      text-align: center;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--cyan);
+      background: rgba(0, 224, 255, 0.08);
+      border: 1px solid rgba(0, 224, 255, 0.22);
+      margin-bottom: 18px;
+    }
+
+    .hero h1 {
+      font-size: clamp(2.1rem, 5vw, 3.25rem);
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      margin-bottom: 14px;
+    }
+
+    .grad-text {
+      background: var(--grad);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero p {
+      max-width: 620px;
+      margin: 0 auto 28px;
+      color: var(--muted);
+      font-size: 1.06rem;
+    }
+
+    .hero-btns {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    /* Sections */
+    section { padding: 40px 0; }
+
+    .section-title {
+      font-size: 1.65rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+      letter-spacing: -0.02em;
+    }
+
+    .section-sub {
+      color: var(--muted);
+      margin-bottom: 24px;
+      font-size: 0.98rem;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .card h3 { font-size: 1.12rem; margin-bottom: 8px; }
+    .card p, .card li { color: var(--muted); font-size: 0.95rem; }
+    .card ol, .card ul { padding-left: 20px; margin-top: 10px; }
+    .card li { margin-bottom: 7px; }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .badge-lime { background: rgba(124, 240, 80, 0.14); color: var(--lime); }
+    .badge-cyan { background: rgba(0, 224, 255, 0.12); color: var(--cyan); }
+
+    .code-box {
+      position: relative;
+      background: var(--code-bg);
+      color: #e8ecff;
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85rem;
+      overflow-x: auto;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      margin-top: 12px;
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      border: none;
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.25); }
+
+    /* Steps */
+    .step-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 24px;
+      margin-bottom: 16px;
+      display: flex;
+      gap: 18px;
+      align-items: flex-start;
+    }
+
+    .step-num {
+      flex-shrink: 0;
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--grad);
+      color: #fff;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+    }
+
+    /* FAQ */
+    details {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 10px;
+    }
+
+    summary {
+      font-weight: 600;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    summary::after {
+      content: "+";
+      color: var(--cyan);
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+
+    details[open] summary::after { content: "−"; }
+    details p {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 32px 0;
+      margin-top: 40px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    footer .links {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      margin-top: 10px;
+    }
+
+    footer a:hover { color: var(--cyan); }
+
+    @media (max-width: 780px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="index.html" class="brand">🔥 <span class="brand-text">DayDataMerger</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="#download">Download</a>
+        <a href="#how-to-use">How to Use</a>
+        <a href="#formats">Input Formats</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="btn-icon" id="themeToggle" aria-label="Toggle theme">☀️</button>
+        <a class="btn btn-secondary" href="https://github.com/AadiDoshi/DayDataMerger" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="pill">v0.1.0 • Download &amp; User Guide</div>
+      <h1>Download &amp; Use <span class="grad-text">DayDataMerger</span></h1>
+      <p>Grab the ready-to-run Windows app or build from source on Linux and macOS, then follow the quick steps below to merge files, combine PDFs, and shrink file sizes.</p>
+      <div class="hero-btns">
+        <a class="btn btn-primary" href="https://github.com/AadiDoshi/DayDataMerger/releases/latest" target="_blank" rel="noopener">⬇ Download Latest (v0.1.0)</a>
+        <a class="btn btn-secondary" href="index.html">← Back to Main Page</a>
+      </div>
+    </section>
+
+    <section id="download">
+      <h2 class="section-title">1. Download &amp; Setup</h2>
+      <p class="section-sub">Pick the option that matches your operating system.</p>
+      <div class="grid-2">
+        <div class="card">
+          <span class="badge badge-lime">Recommended • Windows</span>
+          <h3>Pre-built Executable</h3>
+          <ol>
+            <li>Open the <a href="https://github.com/AadiDoshi/DayDataMerger/releases/latest" target="_blank" rel="noopener" style="color:var(--cyan);text-decoration:underline;">GitHub Releases page</a>.</li>
+            <li>Download the Windows release file (<code>.exe</code> or <code>.zip</code>).</li>
+            <li>Extract if zipped, then double-click <code>datamerge.exe</code>—no installer needed.</li>
+          </ol>
+          <p style="margin-top:10px;font-size:0.86rem;">Includes built-in Windows OCR for image files.</p>
+        </div>
+        <div class="card">
+          <span class="badge badge-cyan">Windows / Linux / macOS</span>
+          <h3>Build from Source</h3>
+          <p>Requires the <a href="https://rustup.rs/" target="_blank" rel="noopener" style="color:var(--cyan);text-decoration:underline;">Rust toolchain</a> (<code>cargo</code> &amp; <code>rustc</code>).</p>
+          <div class="code-box">
+            <button class="copy-btn" data-copy="git clone https://github.com/AadiDoshi/DayDataMerger.git && cd DayDataMerger && cargo build --release">Copy</button>
+<pre>git clone https://github.com/AadiDoshi/DayDataMerger.git
+cd DayDataMerger
+cargo build --release</pre>
+          </div>
+          <p style="margin-top:10px;font-size:0.88rem;">Run <code>target\release\datamerge.exe</code> (Windows) or <code>./target/release/datamerge</code> (Linux/macOS).</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="how-to-use">
+      <h2 class="section-title">2. How to Use Each Feature</h2>
+      <p class="section-sub">Use the left sidebar inside DayDataMerger to switch between all four tabs.</p>
+
+      <div class="step-card">
+        <div class="step-num">1</div>
+        <div>
+          <h3>📊 Home — Data Merge</h3>
+          <p>Combine structured data by <strong>Name</strong> from multiple files into a single table.</p>
+          <ol>
+            <li>Drag and drop files into the window (<code>.txt</code>, <code>.csv</code>, <code>.pdf</code>, <code>.docx</code>, <code>.xlsx</code>, <code>.xls</code>, <code>.ods</code>, and images on Windows via OCR).</li>
+            <li>Check the preview table—duplicate/conflicting values for the same name and column are flagged automatically, and unrecognized lines are skipped with clear notes.</li>
+            <li>Select your output format (<strong>PDF</strong>, <strong>Excel <code>.xlsx</code></strong>, or <strong>CSV</strong>) and save.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-num">2</div>
+        <div>
+          <h3>📎 Merge PDFs</h3>
+          <p>Combine unlimited PDFs into a single compressed PDF while keeping page layouts intact.</p>
+          <ol>
+            <li>Add or drag-and-drop as many PDFs as you need.</li>
+            <li>Reorder with <strong>⬆ / ⬇</strong> or remove a file with <strong>✖</strong>.</li>
+            <li>Click Merge and choose where to save the final PDF.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-num">3</div>
+        <div>
+          <h3>🗜 Shrink PDF</h3>
+          <p>Prune unused objects, delete zero-length streams, and compress PDF streams.</p>
+          <ol>
+            <li>Pick or drag-and-drop any PDF file.</li>
+            <li>Save the output to see exact before/after sizes and percentage saved.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-num">4</div>
+        <div>
+          <h3>🎨 Settings</h3>
+          <p>All changes persist automatically in <code>settings.txt</code> next to the executable:</p>
+          <ul>
+            <li><strong>Appearance:</strong> Dark/Light theme, UI zoom (Small / Medium / Large), custom app title, accent and button colors</li>
+            <li><strong>Defaults:</strong> Default export format and auto-open files after saving</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <h2 class="section-title">3. Supported Data Layouts</h2>
+      <p class="section-sub">Format your input files using either layout below for clean merging.</p>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Table Layout</h3>
+          <p>First column header must be named <code>Name</code>.</p>
+          <div class="code-box"><pre>Name,Salary,City
+Alice,5000,Mumbai
+Bob,6000,Delhi</pre></div>
+        </div>
+        <div class="card">
+          <h3>Key-Value Layout</h3>
+          <p>Field name on line 1, followed by <code>Name - Value</code>, <code>Name: Value</code>, <code>Name,Value</code>, or <code>Name = Value</code>.</p>
+          <div class="code-box"><pre>Salary
+Alice - 5000
+Bob: 6000</pre></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq">
+      <h2 class="section-title">4. Quick FAQ</h2>
+      <details>
+        <summary>Does image OCR work on Linux or macOS?</summary>
+        <p>No—image OCR uses Windows' built-in <code>windows::Media::Ocr</code> API and requires Windows 10/11. On Linux and macOS, loading an image returns a clean error message while all other features work normally.</p>
+      </details>
+      <details>
+        <summary>Why didn't my PDF shrink very much?</summary>
+        <p>Shrink PDF compresses PDF streams and removes unreferenced objects. Text-heavy or uncompressed PDFs typically see the biggest reductions; already-optimized image-heavy PDFs may shrink only slightly.</p>
+      </details>
+      <details>
+        <summary>Where are my settings saved?</summary>
+        <p>All theme, zoom, color, and default export preferences are saved in a plain <code>settings.txt</code> file right next to the <code>datamerge</code> executable.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div><strong>DayDataMerger</strong> — Built with Rust &amp; egui</div>
+      <div class="links">
+        <a href="index.html">Home</a>
+        <a href="https://github.com/AadiDoshi/DayDataMerger" target="_blank" rel="noopener">GitHub Repo</a>
+        <a href="https://github.com/AadiDoshi/DayDataMerger/releases/latest" target="_blank" rel="noopener">Releases (v0.1.0)</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const themeToggle = document.getElementById("themeToggle");
+    const root = document.documentElement;
+    themeToggle.addEventListener("click", () => {
+      const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      themeToggle.textContent = next === "dark" ? "☀️" : "🌙";
+    });
+
+    document.querySelectorAll(".copy-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(btn.dataset.copy);
+          const prev = btn.textContent;
+          btn.textContent = "Copied!";
+          setTimeout(() => (btn.textContent = prev), 1500);
+        } catch {
+          btn.textContent = "Failed";
+        }
+      });
+    });
+  </script>
+</body>
+</html>
