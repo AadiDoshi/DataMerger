@@ -33,5 +33,51 @@ A fast, lightweight desktop app built with **Rust** and **egui** (`eframe`) for 
 ### Steps
 1. Clone this repository:
    ```bash
-   git clone [https://github.com/AadiDoshi/DayDataMerger.git](https://github.com/AadiDoshi/DayDataMerger.git)
+   git clone https://github.com/AadiDoshi/DayDataMerger.git
    cd DayDataMerger
+   ```
+2. Build the release binary (on Windows you can also double-click `build.bat`):
+   ```bash
+   cargo build --release
+   ```
+3. Run the compiled app from:
+   * **Windows:** `target\release\datamerge.exe`
+   * **Linux / macOS:** `./target/release/datamerge`
+
+---
+
+## 📝 Input Formats (Data Merge)
+
+DayDataMerger supports two simple layouts:
+* **Table layout** (first column header named `Name`):
+  ```csv
+  Name,Salary,City
+  Alice,5000,Mumbai
+  Bob,6000,Delhi
+  ```
+* **Key-value layout** (field name on line 1, followed by `Name - Value`, `Name: Value`, `Name,Value`, or `Name = Value`):
+  ```text
+  Salary
+  Alice - 5000
+  Bob: 6000
+  ```
+
+---
+
+## 🛠️ Built With
+
+* [`eframe` / `egui`](https://github.com/emilk/egui) — Desktop GUI
+* [`lopdf`](https://github.com/J-F-Liu/lopdf) — PDF creation, merging, and compression
+* [`pdf-extract`](https://github.com/jrmuizel/pdf-extract) — PDF text extraction
+* [`calamine`](https://github.com/tafia/calamine) — Reading Excel / ODS spreadsheets
+* [`rust_xlsxwriter`](https://github.com/jmcnamara/rust_xlsxwriter) — Writing `.xlsx` files
+* [`zip`](https://github.com/zip-rs/zip2) — Reading `.docx` Word files
+* [`rfd`](https://github.com/PolyMeilex/rfd) — Native file open/save dialogs
+* [`windows`](https://github.com/microsoft/windows-rs) — Built-in Windows OCR engine (Windows target only)
+
+---
+
+## 📄 Notes
+
+* **Shrink PDF** compresses PDF streams and removes unreferenced objects. Text-heavy or uncompressed PDFs typically see the biggest reductions; already-optimized image-heavy PDFs may shrink only slightly.
+* **Image OCR** currently requires Windows 10/11 (`windows::Media::Ocr`). On Linux and macOS, trying to read an image file returns a clean error message while all other features work normally.
