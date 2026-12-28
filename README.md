@@ -1,48 +1,85 @@
-<div align="center">
-  <img src="assets/logo.png" alt="Day Logo" width="120" style="border-radius: 24px;" />
-  <h1>Day</h1>
-  <p><strong>Drag. Drop. Done.</strong></p>
-  <p>A fast, lightweight, offline-first desktop app built with Rust &amp; egui to merge structured data, combine unlimited PDFs, and shrink bloated PDFs.</p>
+<img src="assets/logo.png" alt="Day logo" width="96">
 
-  <p>
-    <a href="https://aadidoshi.github.io/DayDataMerger/"><strong>🌐 Live Website &amp; Guide</strong></a>
-    &nbsp;•&nbsp;
-    <a href="https://github.com/AadiDoshi/DayDataMerger/releases/latest"><strong>⬇ Download v0.1.0 (Windows)</strong></a>
-  </p>
-</div>
+# Day
+
+A fast, lightweight desktop app built with **Rust** and **egui** (`eframe`) for merging data from multiple file formats, combining unlimited PDFs into one, and compressing PDF files—with drag-and-drop support and a customizable UI.
 
 ---
 
 ## ✨ Features
 
-- **📊 Home (Data Merge)** — Extract and merge structured data by `Name` from `.txt`, `.csv`, `.pdf`, `.docx`, `.xlsx`, `.xls`, `.ods`, and images (`.jpg`, `.jpeg`, `.png`, `.bmp`, `.tif`, `.tiff` via Windows OCR). Automatically flags conflicting duplicate values, lets you preview the merged file before saving, and exports to **PDF** (`merged.pdf`), **Excel** (`merged.xlsx`), or **CSV** (`merged.csv`).
-- **📎 Merge PDFs** — Drag and drop as many PDFs as you need, reorder them with **⬆ / ⬇**, remove files with **✖**, and combine everything into a single compressed PDF (`merged_all.pdf`) while preserving page sizes, fonts, rotations, and crop boxes.
-- **🗜 Shrink PDF** — Prune unused objects, delete zero-length streams, and compress PDF streams—showing exact before/after sizes (in KB) and percentage saved (`<name>_shrunk.pdf`).
-- **🎨 Settings** — Switch between **🌙 Dark** and **☀ Light** themes, adjust UI size (**Small / Medium / Large**), customize the app title, accent color, and button colors, pick a default export format, and toggle auto-opening files after saving. Preferences persist in `settings.txt` next to the executable.
+* **📊 Data Merge (Home):** Extract and merge structured data by `Name` from multiple files into a single table, then preview or export as **PDF**, **Excel (`.xlsx`)**, or **CSV**.
+  * **Supported formats:** `.txt`, `.csv`, `.pdf`, `.docx`, `.xlsx`, `.xls`, `.ods`, and images (`.jpg`, `.jpeg`, `.png`, `.bmp`, `.tif`, `.tiff`) via built-in **Windows OCR** (Windows only).
+  * **Conflict detection:** Flags duplicate values for the same name/column and skips unrecognized lines with clear notes.
+* **📎 Merge PDFs:** Add or drag-and-drop as many PDFs as you want, reorder them with **⬆ / ⬇**, remove files with **✖**, and combine them into a single compressed PDF while preserving page layout.
+* **🗜 Shrink PDF:** Pick or drag-and-drop a PDF to prune unused objects, delete zero-length streams, and compress the output—displaying before/after file sizes and percentage saved.
+* **🎨 Customizable UI & Left Sidebar:** Fixed left sidebar (**Home**, **Merge PDFs**, **Shrink PDF**, **Settings**) with Dark/Light themes, UI zoom (Small / Medium / Large), custom app title, accent and button colors, default export format, and an option to auto-open files after saving. Settings persist in `settings.txt` next to the executable.
 
 ---
 
-## 💻 Platform Support
+## 🖥️ Platform Support
 
 | Platform | Status | Notes |
 | :--- | :--- | :--- |
-| **Windows** | ✅ Supported | Full support, including built-in **Windows OCR** (`windows::Media::Ocr`) and embedded `.exe` icon via `winresource` |
-| **Linux** | ✅ Supported | Full data merge, PDF merge, and shrink support (opens files with `xdg-open`). Image OCR is Windows-only |
-| **macOS** | ✅ Supported | Full data merge, PDF merge, and shrink support (opens files with `open`). Image OCR is Windows-only |
+| **Windows** | Supported | Full support, including built-in Windows OCR for images |
+| **Linux** | Supported | Opens files with `xdg-open`; image OCR is Windows-only |
+| **macOS** | Supported | Opens files with `open`; image OCR is Windows-only |
 
 ---
 
-## 📥 Download &amp; Setup
+## 🚀 Building from Source
 
-### Option 1: Pre-built Executable (Windows — Recommended)
-1. Go to the [GitHub Releases page](https://github.com/AadiDoshi/DayDataMerger/releases/latest).
-2. Download the latest Windows release (`.exe` or `.zip`).
-3. Extract if zipped, then double-click **`Day.exe`**—no installer needed.
+### Requirements
+* [Rust toolchain](https://rustup.rs/) (`cargo` and `rustc`)
 
-### Option 2: Build from Source (Windows / Linux / macOS)
-Requires the [Rust toolchain](https://rustup.rs/) (`cargo` &amp; `rustc`).
+### Steps
+1. Clone this repository:
+   ```bash
+   git clone https://github.com/AadiDoshi/DayDataMerger.git
+   cd DayDataMerger
+   ```
+2. Build the release binary (on Windows you can also double-click `build.bat`):
+   ```bash
+   cargo build --release
+   ```
+3. Run the compiled app from:
+   * **Windows:** `target\release\Day.exe`
+   * **Linux / macOS:** `./target/release/Day`
 
-```bash
-git clone [https://github.com/AadiDoshi/DayDataMerger.git](https://github.com/AadiDoshi/DayDataMerger.git)
-cd DayDataMerger
-cargo build --release
+---
+
+## 📝 Input Formats (Data Merge)
+
+Day supports two simple layouts:
+* **Table layout** (first column header named `Name`):
+  ```csv
+  Name,Salary,City
+  Alice,5000,Mumbai
+  Bob,6000,Delhi
+  ```
+* **Key-value layout** (field name on line 1, followed by `Name - Value`, `Name: Value`, `Name,Value`, or `Name = Value`):
+  ```text
+  Salary
+  Alice - 5000
+  Bob: 6000
+  ```
+
+---
+
+## 🛠️ Built With
+
+* [`eframe` / `egui`](https://github.com/emilk/egui) — Desktop GUI
+* [`lopdf`](https://github.com/J-F-Liu/lopdf) — PDF creation, merging, and compression
+* [`pdf-extract`](https://github.com/jrmuizel/pdf-extract) — PDF text extraction
+* [`calamine`](https://github.com/tafia/calamine) — Reading Excel / ODS spreadsheets
+* [`rust_xlsxwriter`](https://github.com/jmcnamara/rust_xlsxwriter) — Writing `.xlsx` files
+* [`zip`](https://github.com/zip-rs/zip2) — Reading `.docx` Word files
+* [`rfd`](https://github.com/PolyMeilex/rfd) — Native file open/save dialogs
+* [`windows`](https://github.com/microsoft/windows-rs) — Built-in Windows OCR engine (Windows target only)
+
+---
+
+## 📄 Notes
+
+* **Shrink PDF** compresses PDF streams and removes unreferenced objects. Text-heavy or uncompressed PDFs typically see the biggest reductions; already-optimized image-heavy PDFs may shrink only slightly.
+* **Image OCR** currently requires Windows 10/11 (`windows::Media::Ocr`). On Linux and macOS, trying to read an image file returns a clean error message while all other features work normally.
