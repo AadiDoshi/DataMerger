@@ -268,6 +268,21 @@ pub fn merge_pdfs(paths: &[PathBuf], out: &Path) -> Result<(), Box<dyn Error>> {
         // Collect all page object IDs in order
         let page_ids: Vec<_> = doc.get_pages().into_values().collect();
         for page_id in page_ids {
+            // Pages can inherit size and fonts from parent nodes: copy them onto the page
+            let mut page = doc.get_dictionary(page_id)?.clone();
+            for key in ["Resources", "MediaBox", "CropBox", "Rotate"] {
+                let mut node = page.clone();
+                while !page.has(key.as_bytes()) {
+                    if let Ok(value) = node.get(key.as_bytes()) {
+                        page.set(key, value.clone());
+                    } else if let Ok(up) = node.get(b"Parent").and_then(Object::as_reference) {
+                        node = doc.get_dictionary(up)?.clone();
+                    } else {
+                        break;
+                    }
+                }
+            }
+            doc.objects.insert(page_id, Object::Dictionary(page));
             // Point each page's Parent to the new merged Pages node
             if let Ok(Object::Dictionary(ref mut dict)) = doc.get_object_mut(page_id) {
                 dict.set("Parent", pages_id);
@@ -298,12 +313,13 @@ pub fn merge_pdfs(paths: &[PathBuf], out: &Path) -> Result<(), Box<dyn Error>> {
         }),
     );
 
+    // Must be set before add_object, or the catalog overwrites a page object
+    merged.max_id = max_id;
     let catalog_id = merged.add_object(dictionary! {
         "Type" => "Catalog",
         "Pages" => pages_id,
     });
     merged.trailer.set("Root", catalog_id);
-    merged.max_id = max_id;
 
     merged.compress();
     merged.save(out)?;
