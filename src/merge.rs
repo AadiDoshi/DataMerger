@@ -79,8 +79,14 @@ fn windows_ocr(path: &str) -> windows::core::Result<String> {
 }
 
 #[cfg(not(target_os = "windows"))]
-fn ocr(_path: &str) -> Result<String, Box<dyn Error>> {
-    Err("Image OCR is currently supported on Windows only".into())
+fn ocr(path: &str) -> Result<String, Box<dyn Error>> {
+    // Linux and macOS use the free Tesseract program
+    let out = std::process::Command::new("tesseract").args([path, "stdout"]).output()
+        .map_err(|_| "Install Tesseract to read photos on Linux or macOS")?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).into_owned().into());
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).replace(['\u{2013}', '\u{2014}'], "-"))
 }
 
 /// Split one CSV line, keeping commas that are inside quotes

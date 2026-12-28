@@ -35,8 +35,8 @@ A fast, lightweight desktop app built with **Rust** and **egui** (`eframe`) for 
 ### Steps
 1. Clone this repository:
    ```bash
-   git clone https://github.com/AadiDoshi/DayDataMerger.git
-   cd DayDataMerger
+   git clone https://github.com/AadiDoshi/DataMerger.git
+   cd DataMerger
    ```
 2. Build the release binary (on Windows you can also double-click `build.bat`):
    ```bash

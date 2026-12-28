@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day</title>
+<link rel="icon" href="assets/logo.png">
+<link rel="apple-touch-icon" href="assets/logo.png">
+<meta name="theme-color" content="#ff6600">
+<style>
+:root{color-scheme:light;--bg:#fff7f1;--card:#fff;--text:#1d1d26;--line:#e5d8cf}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#141521;--card:#222436;--text:#f4f4f8;--line:#3a3d57}}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:640px;margin:auto;padding:16px}
+h1{margin:0 0 16px;padding:20px;border-radius:16px;text-align:center;color:#fff;background:linear-gradient(90deg,#7c3aed,#ff2d87,#ff7a29)}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+button,.pick{display:inline-block;border:0;border-radius:10px;padding:12px 16px;margin:4px 4px 4px 0;font-size:16px;font-weight:600;background:#ff6600;color:#fff}
+input[type=file]{display:block;width:100%;margin:8px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid var(--line);padding:8px;text-align:left}
+#notes,#pdfnote{color:#e07a00}
+</style>
+</head>
+<body>
+<main>
+<h1>☀️ Day</h1>
+<section>
+  <h2>Merge data</h2>
+  <p>Pick CSV, TXT, Excel or Word files.</p>
+  <input type="file" id="data" multiple accept=".csv,.txt,.xlsx,.xls,.ods,.docx">
+  <div id="notes"></div>
+  <div class="scroll"><table id="table"></table></div>
+  <button onclick="save('pdf')">Save PDF</button>
+  <button onclick="save('xlsx')">Save Excel</button>
+  <button onclick="save('csv')">Save CSV</button>
+</section>
+<section>
+  <h2>Merge PDFs</h2>
+  <p>Files are joined in the order listed. Pick again to add more.</p>
+  <input type="file" id="pdfs" multiple accept=".pdf">
+  <ol id="list"></ol>
+  <button onclick="joinPdfs()">Merge PDFs</button>
+  <button onclick="pdfs=[];showPdfs()">Clear</button>
+  <div id="pdfnote"></div>
+</section>
+<p>Your files stay on this device.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let columns = [], rows = [], notes = [], pdfs = [];
+
+function cells(line) {
+  const out = []; let cell = '', quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"' && quoted && line[i + 1] === '"') { cell += '"'; i++; }
+    else if (c === '"') quoted = !quoted;
+    else if (c === ',' && !quoted) { out.push(cell.trim()); cell = ''; }
+    else cell += c;
+  }
+  out.push(cell.trim());
+  return out;
+}
+
+function set(name, column, value) {
+  if (!name || !column || !value) return;
+  let c = columns.findIndex(x => x.toLowerCase() === column.toLowerCase());
+  if (c < 0) c = columns.push(column) - 1;
+  let row = rows.find(r => r.name.toLowerCase() === name.toLowerCase());
+  if (!row) rows.push(row = { name, values: [] });
+  if (row.values[c] && row.values[c] !== value) notes.push(`${name} has two values for ${column}; kept ${value}`);
+  row.values[c] = value;
+}
+
+function addText(text, file) {
+  const lines = text.replace(/^\uFEFF/, '').replace(/[\u2013\u2014]/g, '-')
+    .split('\n').map(l => l.trim()).filter(l => l.replace(/,/g, ''));
+  if (!lines.length) return;
+  const head = cells(lines[0]);
+  if (head.length > 1 && head[0].toLowerCase() === 'name') {
+    for (const line of lines.slice(1)) {
+      const v = cells(line);
+      head.forEach((h, i) => { if (i) set(v[0], h, v[i]); });
+    }
+  } else {
+    const column = lines[0].replace(/^[\s:,"]+|[\s:,"]+$/g, '');
+    for (let line of lines.slice(1)) {
+      line = line.replace(/,+$/, '').replace(/"/g, '');
+      const m = line.match(/^(.+?) - (.+)$/) || line.match(/^([^:,=\t-]+)[:,=\t-](.+)$/);
+      if (m) set(m[1].trim(), column, m[2].trim());
+      else notes.push(`Skipped line in ${file}: ${line}`);
+    }
+  }
+}
+
+async function read(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (ext === 'txt' || ext === 'csv') return file.text();
+  const buffer = await file.arrayBuffer();
+  if (ext === 'docx') {
+    const html = (await mammoth.convertToHtml({ arrayBuffer: buffer })).value;
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    return [...doc.querySelectorAll('tr, body p:not(td p):not(th p), li')].map(el =>
+      el.tagName === 'TR'
+        ? [...el.cells].map(c => `"${c.textContent.replace(/"/g, '""')}"`).join(',')
+        : el.textContent).join('\n');
+  }
+  const book = XLSX.read(buffer);
+  return XLSX.utils.sheet_to_csv(book.Sheets[book.SheetNames[0]]);
+}
+
+$('data').onchange = async e => {
+  columns = []; rows = []; notes = [];
+  for (const file of e.target.files) {
+    try { addText(await read(file), file.name); }
+    catch (err) { notes.push(`Could not read ${file.name}: ${err.message}`); }
+  }
+  $('table').replaceChildren();
+  if (rows.length) for (const [i, r] of grid().entries()) {
+    const tr = $('table').insertRow();
+    for (const v of r) {
+      const td = document.createElement(i ? 'td' : 'th');
+      td.textContent = v; tr.append(td);
+    }
+  }
+  $('notes').innerText = notes.join('\n');
+};
+
+const grid = () => [['Name', ...columns], ...rows.map(r => [r.name, ...columns.map((_, i) => r.values[i] || '')])];
+
+function download(data, name, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data], { type }));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+async function save(kind) {
+  if (!rows.length) return alert('Add your data files first.');
+  if (kind === 'csv') {
+    const csv = grid().map(r => r.map(v => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v).join(',')).join('\n');
+    return download('\uFEFF' + csv, 'merged.csv', 'text/csv');
+  }
+  if (kind === 'xlsx') {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(grid()), 'Merged');
+    return XLSX.writeFile(book, 'merged.xlsx');
+  }
+  const doc = await PDFLib.PDFDocument.create();
+  const font = await doc.embedFont(PDFLib.StandardFonts.Courier);
+  const table = grid().map(r => r.map(v => String(v).replace(/[^\x20-\x7E]/g, '?')));
+  const widths = table[0].map((_, c) => Math.max(...table.map(r => r[c].length)) + 3);
+  const size = Math.min(12, 770 / (widths.reduce((a, b) => a + b) * 0.6));
+  for (let start = 1; start < table.length; start += 22) {
+    const page = doc.addPage([842, 595]);
+    [table[0], ...table.slice(start, start + 22)].forEach((r, i) => {
+      let x = 36;
+      r.forEach((v, c) => { page.drawText(v, { x, y: 550 - i * 23, size, font }); x += widths[c] * size * 0.6; });
+    });
+  }
+  download(await doc.save(), 'merged.pdf', 'application/pdf');
+}
+
+function showPdfs() {
+  $('list').replaceChildren(...pdfs.map((file, i) => {
+    const li = document.createElement('li');
+    li.textContent = file.name + ' ';
+    if (i) {
+      const up = document.createElement('button');
+      up.textContent = '↑';
+      up.onclick = () => { [pdfs[i - 1], pdfs[i]] = [pdfs[i], pdfs[i - 1]]; showPdfs(); };
+      li.append(up);
+    }
+    return li;
+  }));
+  $('pdfnote').textContent = '';
+}
+$('pdfs').onchange = e => { pdfs.push(...e.target.files); e.target.value = ''; showPdfs(); };
+
+async function joinPdfs() {
+  if (pdfs.length < 2) return alert('Pick at least 2 PDFs.');
+  let current = '';
+  try {
+    const out = await PDFLib.PDFDocument.create();
+    for (const file of pdfs) {
+      current = file.name;
+      const src = await PDFLib.PDFDocument.load(await file.arrayBuffer());
+      (await out.copyPages(src, src.getPageIndices())).forEach(p => out.addPage(p));
+    }
+    download(await out.save(), 'merged_all.pdf', 'application/pdf');
+  } catch (err) {
+    $('pdfnote').textContent = `Could not merge ${current}: ${err.message}`;
+  }
+}
+</script>
+</body>
+</html>
