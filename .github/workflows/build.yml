@@ -18,9 +18,7 @@ jobs:
           - os: windows-latest
             file: Day-windows.exe
           - os: ubuntu-latest
-            file: Day-linux.tar.gz
-          - os: macos-latest
-            file: Day-macos.tar.gz
+            file: Day-linux.tar.gz 
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
