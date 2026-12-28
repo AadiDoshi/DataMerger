@@ -72,25 +72,59 @@ function set(name, column, value) {
   if (c < 0) c = columns.push(column) - 1;
   let row = rows.find(r => r.name.toLowerCase() === name.toLowerCase());
   if (!row) rows.push(row = { name, values: [] });
-  if (row.values[c] && row.values[c] !== value) notes.push(`${name} has two values for ${column}; kept ${value}`);
-  row.values[c] = value;
+  const old = row.values[c];
+  if (!old) row.values[c] = value;
+  else if (!old.split(' / ').includes(value)) {
+    row.values[c] = `${old} / ${value}`;
+    notes.push(`${name} has two values for ${column}; kept both`);
+  }
 }
 
-function addText(text, file) {
+// For messy files: keep every line and split off the numbers
+function rough(text) {
+  const isNumber = w => /\d/.test(w) && /^[\d,.\-\/%()]+$/.test(w);
+  let waiting = [];
+  for (const line of text.split('\n').map(l => l.trim()).filter(Boolean)) {
+    const words = line.split(/\s+/);
+    let start = words.length;
+    while (start && (isNumber(words[start - 1]) || words[start - 1] === '-')) start--;
+    if (words.length - start >= 2) {
+      const label = [...waiting, words.slice(0, start).join(' ')].join(' ').trim() || '(no label)';
+      words.slice(start).forEach((v, i) => set(label, `Value ${i + 1}`, v));
+      waiting = [];
+    } else {
+      waiting.push(line);
+      if (waiting.length > 3) waiting.shift();
+    }
+  }
+}
+
+function addText(text, file, loose) {
   const lines = text.replace(/^\uFEFF/, '').replace(/[\u2013\u2014]/g, '-')
     .split('\n').map(l => l.trim()).filter(l => l.replace(/,/g, ''));
-  if (!lines.length) return;
+  if (!lines.length) throw new Error('no readable text found');
   const head = cells(lines[0]);
   if (head.length > 1 && head[0].toLowerCase() === 'name') {
-    for (const line of lines.slice(1)) {
-      const v = cells(line);
+    const data = lines.slice(1).map(cells);
+    if (!loose && data.some(v => v.length !== head.length || !v[0]))
+      throw new Error('IMPROPER');
+    for (const v of data) {
       head.forEach((h, i) => { if (i) set(v[0], h, v[i]); });
     }
   } else {
     const column = lines[0].replace(/^[\s:,"]+|[\s:,"]+$/g, '');
-    for (let line of lines.slice(1)) {
-      line = line.replace(/,+$/, '').replace(/"/g, '');
-      const m = line.match(/^(.+?) - (.+)$/) || line.match(/^([^:,=\t-]+)[:,=\t-](.+)$/);
+    const parsed = lines.slice(1).map(l => {
+      const line = l.replace(/,+$/, '').replace(/"/g, '');
+      return { line, m: line.match(/^(.+?) - (.+)$/) || line.match(/^([^:,=\t-]+)[:,=\t-](.+)$/) };
+    });
+    // Refuse the whole file unless most lines really are "Name - value"
+    const good = parsed.filter(p => p.m && p.m[1].length <= 40 && p.m[1].replace(/\D/g, '').length < 4).length;
+    if (column.length > 40 || !parsed.length || good < parsed.length)
+    {
+      if (!loose) throw new Error('IMPROPER');
+      return rough(text);
+    }
+    for (const { line, m } of parsed) {
       if (m) set(m[1].trim(), column, m[2].trim());
       else notes.push(`Skipped line in ${file}: ${line}`);
     }
@@ -116,8 +150,16 @@ async function read(file) {
 $('data').onchange = async e => {
   columns = []; rows = []; notes = [];
   for (const file of e.target.files) {
-    try { addText(await read(file), file.name); }
-    catch (err) { notes.push(`Could not read ${file.name}: ${err.message}`); }
+    try {
+      const text = await read(file);
+      try { addText(text, file.name); }
+      catch (err) {
+        if (err.message !== 'IMPROPER') throw err;
+        if (confirm(`${file.name} is not in the proper layout, so the output may be wrong. Do you want to continue?`))
+          addText(text, file.name, true);
+        else notes.push(`Skipped ${file.name}`);
+      }
+    } catch (err) { notes.push(`Could not read ${file.name}: ${err.message}`); }
   }
   $('table').replaceChildren();
   if (rows.length) for (const [i, r] of grid().entries()) {
@@ -151,17 +193,56 @@ async function save(kind) {
     return XLSX.writeFile(book, 'merged.xlsx');
   }
   const doc = await PDFLib.PDFDocument.create();
-  const font = await doc.embedFont(PDFLib.StandardFonts.Courier);
+  const font = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+  const bold = await doc.embedFont(PDFLib.StandardFonts.HelveticaBold);
+  const { rgb } = PDFLib;
   const table = grid().map(r => r.map(v => String(v).replace(/[^\x20-\x7E]/g, '?')));
-  const widths = table[0].map((_, c) => Math.max(...table.map(r => r[c].length)) + 3);
-  const size = Math.min(12, 770 / (widths.reduce((a, b) => a + b) * 0.6));
-  for (let start = 1; start < table.length; start += 22) {
-    const page = doc.addPage([842, 595]);
-    [table[0], ...table.slice(start, start + 22)].forEach((r, i) => {
-      let x = 36;
-      r.forEach((v, c) => { page.drawText(v, { x, y: 550 - i * 23, size, font }); x += widths[c] * size * 0.6; });
+  const longest = table[0].map((_, c) => Math.min(36, Math.max(8, ...table.map(r => r[c].length))));
+  const total = longest.reduce((a, b) => a + b);
+  const widths = longest.map(l => l / total * 770);
+  const size = Math.min(11, 770 / (total * 0.6 + longest.length * 1.5));
+  const wrap = (text, f, width) => {
+    const lines = [''];
+    for (const ch of text) {
+      const last = lines[lines.length - 1];
+      if (last && f.widthOfTextAtSize(last + ch, size) > width - 12) {
+        const space = last.lastIndexOf(' ');
+        if (space > 0) { lines[lines.length - 1] = last.slice(0, space); lines.push(last.slice(space + 1) + ch); }
+        else lines.push(ch);
+      } else lines[lines.length - 1] += ch;
+    }
+    return lines;
+  };
+  let page, y;
+  const draw = (cells, head, shade) => {
+    const f = head ? bold : font;
+    const wrapped = cells.map((v, c) => wrap(v, f, widths[c]));
+    const height = Math.max(...wrapped.map(l => l.length)) * size * 1.35 + 9;
+    if (!head && y - height < 40 && y < 470) newPage();
+    if (head || shade) page.drawRectangle({ x: 36, y: y - height, width: 770, height,
+      color: head ? rgb(0.12, 0.31, 0.47) : rgb(0.94, 0.96, 0.98) });
+    let x = 36;
+    wrapped.forEach((lines, c) => {
+      lines.forEach((t, i) => {
+        const number = !head && /^[\d,.\-]+$/.test(t);
+        page.drawText(t, { x: number ? x + widths[c] - 6 - f.widthOfTextAtSize(t, size) : x + 6,
+          y: y - 4 - size - i * size * 1.35, size, font: f, color: head ? rgb(1, 1, 1) : rgb(0.1, 0.1, 0.1) });
+      });
+      x += widths[c];
     });
+    y -= height;
+    page.drawLine({ start: { x: 36, y }, end: { x: 806, y }, thickness: 0.5, color: rgb(0.8, 0.8, 0.8) });
+  };
+  function newPage() {
+    page = doc.addPage([842, 595]);
+    page.drawText('Merged data', { x: 36, y: 552, size: 18, font: bold });
+    page.drawText(`${rows.length} records`, { x: 36, y: 536, size: 10, font });
+    y = 522;
+    draw(table[0], true);
   }
+  newPage();
+  table.slice(1).forEach((r, i) => draw(r, false, i % 2 === 1));
+  doc.getPages().forEach((p, i) => p.drawText(`Page ${i + 1} of ${doc.getPageCount()}`, { x: 745, y: 20, size: 9, font }));
   download(await doc.save(), 'merged.pdf', 'application/pdf');
 }
 

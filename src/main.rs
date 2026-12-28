@@ -19,6 +19,8 @@ enum Tab { #[default] Home, MergePdf, ShrinkPdf, Settings }
 #[derive(Default)]
 struct App {
     files: Vec<PathBuf>,
+    loose: bool,     // continue even with messy files
+    ask: bool,       // show the warning box
     pdf_files: Vec<PathBuf>,
     shrink_file: Option<PathBuf>,
     table: merge::Table,
@@ -179,13 +181,14 @@ impl App {
     }
 
     fn merge(&mut self) {
-        self.table = merge::Table::default();
+        self.table = merge::Table { loose: self.loose, ..Default::default() };
         for file in &self.files {
             let name = file.to_string_lossy().into_owned();
             if let Err(e) = self.table.read(&name) {
                 self.table.notes.push(format!("Could not read {name}: {e}"));
             }
         }
+        self.ask = !self.loose && !self.table.unsure.is_empty();
         self.status.clear();
     }
 
@@ -568,7 +571,32 @@ impl eframe::App for App {
         });
 
         if changed {
+            self.loose = false; // ask again when the files change
             self.merge();
+        }
+
+        if self.ask {
+            egui::Window::new("⚠ The output may be wrong")
+                .collapsible(false)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+                .show(ctx, |ui| {
+                    ui.label("These files are not in the proper layout:");
+                    for file in &self.table.unsure {
+                        let name = Path::new(file).file_name().unwrap_or_default().to_string_lossy();
+                        ui.label(format!("• {name}"));
+                    }
+                    ui.label("Do you want to continue? Check the result carefully.");
+                    ui.horizontal(|ui| {
+                        if ui.button("Continue").clicked() {
+                            self.loose = true;
+                            self.merge();
+                        }
+                        if ui.button("Skip these files").clicked() {
+                            self.ask = false;
+                        }
+                    });
+                });
         }
     }
 }

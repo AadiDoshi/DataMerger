@@ -115,12 +115,37 @@ fn name_value(line: &str) -> Option<(&str, &str)> {
 
 #[derive(Default)]
 pub struct Table {
+    pub loose: bool,         // the person chose to continue with messy files
+    pub unsure: Vec<String>, // files that did not fit the expected layout
     pub columns: Vec<String>,
     pub rows: Vec<(String, Vec<String>)>, // name, values
     pub notes: Vec<String>,
 }
 
 impl Table {
+    /// For messy files: keep every line, and split off the numbers into their own columns
+    fn rough(&mut self, text: &str) {
+        let is_number = |w: &str| w.chars().any(|c| c.is_ascii_digit())
+            && w.chars().all(|c| c.is_ascii_digit() || ",.-/%()".contains(c));
+        let mut waiting: Vec<String> = Vec::new(); // wrapped text above a row of numbers
+        for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+            let words: Vec<&str> = line.split_whitespace().collect();
+            let start = words.len() - words.iter().rev().take_while(|w| is_number(w) || **w == "-").count();
+            if words.len() - start >= 2 {
+                waiting.push(words[..start].join(" "));
+                let label = waiting.join(" ").trim().to_string();
+                let label = if label.is_empty() { "(no label)".to_string() } else { label };
+                for (i, value) in words[start..].iter().enumerate() {
+                    self.set(&label, &format!("Value {}", i + 1), value);
+                }
+                waiting.clear();
+            } else {
+                waiting.push(line.to_string());
+                if waiting.len() > 3 { waiting.remove(0); }
+            }
+        }
+    }
+
     fn set(&mut self, name: &str, column: &str, value: &str) {
         if value.is_empty() { return; }
         let c = match self.columns.iter().position(|x| x.eq_ignore_ascii_case(column)) {
@@ -134,9 +159,14 @@ impl Table {
         let values = &mut self.rows[r].1;
         if values.len() <= c { values.resize(c + 1, String::new()); }
         if !values[c].is_empty() && values[c] != value {
-            self.notes.push(format!("{name} has two values for {column}: {} and {value} (kept {value})", values[c]));
+            self.notes.push(format!("{name} has two values for {column}: {} and {value} (kept both)", values[c]));
         }
-        values[c] = value.to_string();
+        // Keep both when files disagree, so nothing is silently replaced
+        if values[c].is_empty() {
+            values[c] = value.to_string();
+        } else if !values[c].split(" / ").any(|v| v == value) {
+            values[c] = format!("{} / {value}", values[c]);
+        }
     }
 
     pub fn read(&mut self, path: &str) -> Result<(), Box<dyn Error>> {
@@ -147,11 +177,22 @@ impl Table {
         }
         let mut lines = text.trim_start_matches('\u{feff}')
             .lines().map(str::trim).filter(|l| !l.is_empty());
-        let Some(first) = lines.next() else { return Ok(()) };
+        let Some(first) = lines.next() else {
+            return Err("no readable text found (scanned or image PDF?)".into());
+        };
         let header = csv_cells(first);
 
         if header.len() > 1 && header[0].eq_ignore_ascii_case("name") {
             // Table layout: Name,Salary,City
+            let lines: Vec<&str> = lines.collect();
+            let uneven = lines.iter().any(|l| {
+                let cells = csv_cells(l);
+                cells.len() != header.len() || cells[0].is_empty()
+            });
+            if uneven {
+                self.unsure.push(path.to_string());
+                if !self.loose { return Ok(()); }
+            }
             for line in lines {
                 let cells = csv_cells(line);
                 if cells[0].is_empty() { continue; }
@@ -162,6 +203,19 @@ impl Table {
         } else {
             // Simple layout: field name on line 1, then "Aadi - 5000"
             let column = first.trim_matches([':', ',', '"', ' ']);
+            let lines: Vec<&str> = lines.collect();
+            // Refuse the whole file unless most lines really are "Name - value"
+            let good = lines.iter().filter(|line| {
+                let line = line.trim_end_matches(',').trim_start_matches('"').replace("\",\"", ",");
+                name_value(&line).is_some_and(|(name, _)| {
+                    name.chars().count() <= 40 && name.chars().filter(char::is_ascii_digit).count() < 4
+                })
+            }).count();
+            if column.chars().count() > 40 || lines.is_empty() || good < lines.len() {
+                self.unsure.push(path.to_string());
+                if self.loose { self.rough(&text); }
+                return Ok(());
+            }
             for line in lines {
                 let line = line.trim_end_matches(',').trim_start_matches('"').replace("\",\"", ",");
                 let line = line.as_str();
@@ -174,48 +228,116 @@ impl Table {
         Ok(())
     }
 
-    /// Save the merged data as a PDF table (A4 landscape)
+    /// Save the merged data as a neat PDF table (A4 landscape)
     pub fn save_pdf(&self, path: &Path) -> Result<(), Box<dyn Error>> {
-        // Build all rows, heading first
-        let mut grid = vec![[vec!["Name".to_string()], self.columns.clone()].concat()];
+        let clean = |s: &str| -> String {
+            s.chars().map(|c| if c == ' ' || c.is_ascii_graphic() { c } else { '?' }).collect()
+        };
+        let mut grid: Vec<Vec<String>> = vec![std::iter::once("Name".to_string())
+            .chain(self.columns.iter().map(|c| clean(c))).collect()];
         for (name, values) in &self.rows {
-            let mut row = vec![name.clone()];
-            row.extend((0..self.columns.len()).map(|i| values.get(i).cloned().unwrap_or_default()));
-            grid.push(row);
+            grid.push(std::iter::once(clean(name))
+                .chain((0..self.columns.len()).map(|i| clean(values.get(i).map_or("", String::as_str))))
+                .collect());
         }
-        // Column widths in characters; shrink the font if the table is wide
-        let widths: Vec<usize> = (0..grid[0].len())
-            .map(|c| grid.iter().map(|r| r[c].chars().count()).max().unwrap_or(0) + 3)
+        // Share the 770 points of width according to the longest text in each column
+        let longest: Vec<f32> = (0..grid[0].len())
+            .map(|c| grid.iter().map(|r| r[c].len()).max().unwrap_or(0).clamp(8, 36) as f32)
             .collect();
-        let size = (770.0 / (widths.iter().sum::<usize>() as f32 * 0.6)).min(12.0);
+        let total: f32 = longest.iter().sum();
+        let widths: Vec<f32> = longest.iter().map(|l| l / total * 770.0).collect();
+        let size = (770.0 / (total * 0.6 + grid[0].len() as f32 * 1.5)).min(11.0);
+        let step = size * 1.35;
+
+        // Break long text over several lines instead of letting it overlap
+        let wrap = |text: &str, width: f32| -> Vec<String> {
+            let room = (((width - 12.0) / (size * 0.6)) as usize).max(1);
+            let mut lines = vec![String::new()];
+            for word in text.split_whitespace() {
+                for part in word.as_bytes().chunks(room) {
+                    let part = String::from_utf8_lossy(part);
+                    let last = lines.last_mut().unwrap();
+                    if last.is_empty() {
+                        last.push_str(&part);
+                    } else if last.len() + 1 + part.len() <= room {
+                        last.push(' ');
+                        last.push_str(&part);
+                    } else {
+                        lines.push(part.into_owned());
+                    }
+                }
+            }
+            lines
+        };
+        let write = |text: &str, x: f32, y: f32, font: &str, size: f32, grey: f32| {
+            let safe = text.replace('\\', "\\\\").replace('(', "\\(").replace(')', "\\)");
+            format!("BT /{font} {size} Tf {grey} g {x} {y} Td ({safe}) Tj ET\n")
+        };
+        // Draw one row whose top edge is at `top`; returns the content and the row height
+        let row = |cells: &[String], top: f32, head: bool, shade: bool| -> (String, f32) {
+            let wrapped: Vec<Vec<String>> = cells.iter().zip(&widths).map(|(c, w)| wrap(c, *w)).collect();
+            let height = wrapped.iter().map(Vec::len).max().unwrap_or(1) as f32 * step + 9.0;
+            let bottom = top - height;
+            let mut out = String::new();
+            if head {
+                out += &format!("0.12 0.31 0.47 rg 36 {bottom} 770 {height} re f\n");
+            } else if shade {
+                out += &format!("0.94 0.96 0.98 rg 36 {bottom} 770 {height} re f\n");
+            }
+            let mut x = 36.0;
+            for (lines, w) in wrapped.iter().zip(&widths) {
+                for (i, text) in lines.iter().enumerate() {
+                    let number = !head && !text.is_empty()
+                        && text.chars().all(|c| c.is_ascii_digit() || ",.-".contains(c));
+                    // Right-align numbers using Helvetica's character widths
+                    let left = if number {
+                        let used: f32 = text.chars()
+                            .map(|c| if c.is_ascii_digit() { 0.556 } else if c == '-' { 0.333 } else { 0.278 })
+                            .sum();
+                        x + w - 6.0 - used * size
+                    } else {
+                        x + 6.0
+                    };
+                    let y = top - 4.0 - size - step * i as f32;
+                    out += &write(text, left, y, if head { "F2" } else { "F1" }, size, if head { 1.0 } else { 0.1 });
+                }
+                x += w;
+            }
+            out += &format!("0.8 G 0.5 w 36 {bottom} m 806 {bottom} l S\n");
+            (out, height)
+        };
+
+        // Fill pages, repeating the heading row on each one
+        let start = |content: &mut String| {
+            *content = write("Merged data", 36.0, 552.0, "F2", 18.0, 0.1);
+            *content += &write(&format!("{} records", self.rows.len()), 36.0, 536.0, "F1", 10.0, 0.4);
+            let (head, height) = row(&grid[0], 522.0, true, false);
+            *content += &head;
+            522.0 - height
+        };
+        let mut pages = Vec::new();
+        let mut content = String::new();
+        let mut y = start(&mut content);
+        for (i, cells) in grid.iter().skip(1).enumerate() {
+            let (mut drawn, mut height) = row(cells, y, false, i % 2 == 1);
+            if y - height < 40.0 && y < 470.0 {
+                pages.push(std::mem::take(&mut content));
+                y = start(&mut content);
+                (drawn, height) = row(cells, y, false, i % 2 == 1);
+            }
+            content += &drawn;
+            y -= height;
+        }
+        pages.push(content);
 
         let mut doc = Document::with_version("1.7");
         let pages_id = doc.new_object_id();
-        let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Courier" });
-        let bold = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Courier-Bold" });
-
-        let line = |row: &[String], y: f32, f: &str| {
-            let mut x = 36.0;
-            let mut out = format!("36 {} m 806 {} l S\n", y - 7.0, y - 7.0);
-            for (cell, w) in row.iter().zip(&widths) {
-                let safe: String = cell.chars()
-                    .map(|c| if c == ' ' || c.is_ascii_graphic() { c } else { '?' })
-                    .collect();
-                let safe = safe.replace('\\', "\\\\").replace('(', "\\(").replace(')', "\\)");
-                out += &format!("BT /{f} {size} Tf {x} {y} Td ({safe}) Tj ET\n");
-                x += *w as f32 * size * 0.6;
-            }
-            out
-        };
-
+        let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica" });
+        let bold = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica-Bold" });
+        let count = pages.len();
         let mut kids: Vec<Object> = Vec::new();
-        let body: Vec<&[Vec<String>]> = if grid.len() > 1 { grid[1..].chunks(20).collect() } else { vec![&[]] };
-        for chunk in body {
-            let mut content = String::from("BT /F2 18 Tf 36 550 Td (Merged data) Tj ET\n");
-            content += &line(&grid[0], 510.0, "F2");
-            for (i, row) in chunk.iter().enumerate() {
-                content += &line(row, 486.0 - 23.0 * i as f32, "F1");
-            }
+        for (i, mut content) in pages.into_iter().enumerate() {
+            content += &write(&format!("Page {} of {count}", i + 1), 745.0, 20.0, "F1", 9.0, 0.4);
             let stream = doc.add_object(Stream::new(dictionary! {}, content.into_bytes()));
             let page = doc.add_object(dictionary! {
                 "Type" => "Page", "Parent" => pages_id, "Contents" => stream,
@@ -224,8 +346,7 @@ impl Table {
             });
             kids.push(page.into());
         }
-        let count = kids.len() as i64;
-        doc.objects.insert(pages_id, Object::Dictionary(dictionary! { "Type" => "Pages", "Kids" => kids, "Count" => count }));
+        doc.objects.insert(pages_id, Object::Dictionary(dictionary! { "Type" => "Pages", "Kids" => kids, "Count" => count as i64 }));
         let catalog = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
         doc.trailer.set("Root", catalog);
         doc.save(path)?;
