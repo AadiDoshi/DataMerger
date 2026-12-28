@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="logo.png" alt="Day Logo" width="120" style="border-radius: 24px;" />
+  <img src="assets/logo.png" alt="Day Logo" width="120" style="border-radius: 24px;" />
   <h1>Day</h1>
   <p><strong>Drag. Drop. Done.</strong></p>
   <p>A fast, lightweight, offline-first desktop app built with Rust &amp; egui to merge structured data, combine unlimited PDFs, and shrink bloated PDFs.</p>
@@ -15,10 +15,10 @@
 
 ## ✨ Features
 
-- **📊 Data Merge (Home)** — Extract and merge structured data by `Name` from `.txt`, `.csv`, `.pdf`, `.docx`, `.xlsx`, `.xls`, `.ods`, and images (via Windows OCR). Automatically flags duplicate conflicts and exports to **PDF**, **Excel (`.xlsx`)**, or **CSV**.
-- **📎 Merge Unlimited PDFs** — Drag and drop as many PDFs as you need, reorder with **⬆ / ⬇**, remove with **✖**, and combine them into a single compressed PDF while keeping page layouts intact.
-- **🗜 Shrink PDF** — Prune unreferenced objects, delete zero-length streams, and compress PDF streams with exact before/after file sizes and percentage saved.
-- **🎨 Customizable UI** — Switch between Dark and Light themes, adjust UI zoom (Small / Medium / Large), customize the app title and colors, and toggle auto-open after saving. Preferences persist in `settings.txt`.
+- **📊 Home (Data Merge)** — Extract and merge structured data by `Name` from `.txt`, `.csv`, `.pdf`, `.docx`, `.xlsx`, `.xls`, `.ods`, and images (`.jpg`, `.jpeg`, `.png`, `.bmp`, `.tif`, `.tiff` via Windows OCR). Automatically flags conflicting duplicate values, lets you preview the merged file before saving, and exports to **PDF** (`merged.pdf`), **Excel** (`merged.xlsx`), or **CSV** (`merged.csv`).
+- **📎 Merge PDFs** — Drag and drop as many PDFs as you need, reorder them with **⬆ / ⬇**, remove files with **✖**, and combine everything into a single compressed PDF (`merged_all.pdf`) while preserving page sizes, fonts, rotations, and crop boxes.
+- **🗜 Shrink PDF** — Prune unused objects, delete zero-length streams, and compress PDF streams—showing exact before/after sizes (in KB) and percentage saved (`<name>_shrunk.pdf`).
+- **🎨 Settings** — Switch between **🌙 Dark** and **☀ Light** themes, adjust UI size (**Small / Medium / Large**), customize the app title, accent color, and button colors, pick a default export format, and toggle auto-opening files after saving. Preferences persist in `settings.txt` next to the executable.
 
 ---
 
@@ -26,59 +26,23 @@
 
 | Platform | Status | Notes |
 | :--- | :--- | :--- |
-| **Windows** | ✅ Supported | Full support, including built-in **Windows OCR** (`windows::Media::Ocr`) for images |
-| **Linux** | ✅ Supported | Full data merge, PDF merge, and shrink support (uses `xdg-open`). Image OCR is Windows-only |
-| **macOS** | ✅ Supported | Full data merge, PDF merge, and shrink support (uses `open`). Image OCR is Windows-only |
+| **Windows** | ✅ Supported | Full support, including built-in **Windows OCR** (`windows::Media::Ocr`) and embedded `.exe` icon via `winresource` |
+| **Linux** | ✅ Supported | Full data merge, PDF merge, and shrink support (opens files with `xdg-open`). Image OCR is Windows-only |
+| **macOS** | ✅ Supported | Full data merge, PDF merge, and shrink support (opens files with `open`). Image OCR is Windows-only |
 
 ---
 
-## 📥 Download & Setup
+## 📥 Download &amp; Setup
 
 ### Option 1: Pre-built Executable (Windows — Recommended)
 1. Go to the [GitHub Releases page](https://github.com/AadiDoshi/DayDataMerger/releases/latest).
 2. Download the latest Windows release (`.exe` or `.zip`).
-3. Extract if zipped, then double-click `datamerge.exe`—no installer needed.
+3. Extract if zipped, then double-click **`Day.exe`**—no installer needed.
 
 ### Option 2: Build from Source (Windows / Linux / macOS)
-Requires the [Rust toolchain](https://rustup.rs/) (`cargo` & `rustc`).
+Requires the [Rust toolchain](https://rustup.rs/) (`cargo` &amp; `rustc`).
 
 ```bash
-git clone https://github.com/AadiDoshi/DayDataMerger.git
+git clone [https://github.com/AadiDoshi/DayDataMerger.git](https://github.com/AadiDoshi/DayDataMerger.git)
 cd DayDataMerger
 cargo build --release
-```
-
-Run the compiled binary:
-- **Windows:** `target\release\datamerge.exe`
-- **Linux / macOS:** `./target/release/datamerge`
-
----
-
-## 📄 Supported Data Layouts
-
-**Table Layout** (first column header must be `Name`):
-```csv
-Name,Salary,City
-Alice,5000,Mumbai
-Bob,6000,Delhi
-```
-
-**Key-Value Layout** (field name on line 1, followed by `Name - Value`, `Name: Value`, `Name,Value`, or `Name = Value`):
-```text
-Salary
-Alice - 5000
-Bob: 6000
-```
-
----
-
-## 📚 Documentation
-
-For the full interactive preview, step-by-step usage guide, and FAQ, visit the **[Day Website & Guide](https://aadidoshi.github.io/DayDataMerger/)**.
-
----
-
-## 🛠 Tech Stack
-
-- **Language:** Rust
-- **GUI Framework:** egui
