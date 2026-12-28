@@ -19,8 +19,9 @@ jobs:
             file: Day-windows.exe
           - os: ubuntu-latest
             file: Day-linux.tar.gz
-          - os: macos-latest
-            file: Day-macos.tar.gz
+          # Uncomment below when you want to build for macOS again:
+          # - os: macos-latest
+          #   file: Day-macos.tar.gz
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
